@@ -31,7 +31,9 @@ Write the brief to a file in the scratchpad, then run:
 
 Defaults: `gemini-4-hydrogen-xhigh`, `--mode plan` (read-only), 900 s timeout. `--mode accept-edits` lets it write files; use it only for code tasks. Never pass `--dangerously-skip-permissions`. Run it with a Bash timeout of at least the task's timeout.
 
-If the main model or another agent may edit the same repo at the same time, give agy its own git worktree (`git worktree add ../<repo>-agy -b agy-<task>`), then move the reviewed diff over with `git diff | git apply` and remove the worktree.
+If the main model or another agent may edit the same repo at the same time, add `--worktree` (accept-edits only): agy works in a temporary git worktree that starts from the repo's current state (uncommitted and untracked files included, ignored files not), the script saves agy's changes as a patch, prints `patch: <path>` and its stat, and removes the worktree. Review the patch, then apply it unstaged with `agy-run.sh --apply <path> --dir /path/to/repo` (it checks first and changes nothing if the patch doesn't apply).
+
+`agy-run.sh --log` sums up past runs (per model: runs, minutes, failures; Gemini weekly quota first → last).
 
 ## Brief template
 

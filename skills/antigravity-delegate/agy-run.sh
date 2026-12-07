@@ -8,16 +8,28 @@ MODE="plan"
 DIR="$PWD"
 TIMEOUT=900
 PROMPT_FILE=""
+WORKTREE=0
+DO_APPLY=0
+APPLY_PATCH=""
+LOG="${AGY_RUN_LOG:-$HOME/.local/state/agy-run/runs.tsv}"
+PATCH_DIR="${AGY_RUN_PATCHES:-$HOME/.local/state/agy-run/patches}"
 
 usage() {
   cat >&2 <<'EOF'
 Usage:
-  agy-run.sh --prompt-file FILE [--dir DIR] [--model MODEL] [--mode plan|accept-edits] [--timeout SECONDS]
-  agy-run.sh --usage      # remaining Antigravity quota
-  agy-run.sh --models     # available model ids
+  agy-run.sh --prompt-file FILE [--dir DIR] [--model MODEL] [--mode plan|accept-edits] [--timeout SECONDS] [--worktree]
+             --worktree                 # edit isolated git worktree, save patch (requires accept-edits)
+  agy-run.sh --apply PATCH [--dir DIR]  # apply a saved patch unstaged
+  agy-run.sh --log                      # summarize run log
+  agy-run.sh --usage                    # remaining Antigravity quota
+  agy-run.sh --models                   # available model ids
 Defaults: --model gemini-4-hydrogen-xhigh --mode plan (read-only) --timeout 900
 EOF
   exit 2
+}
+
+need_agy() {
+  [ -x "$AGY" ] || { echo "agy not found at $AGY (install: https://antigravity.google/docs/getting-started)" >&2; exit 1; }
 }
 
 strip() { sed -E 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tr -d '\r' | sed -E '1s/^\^D//'; }
@@ -26,23 +38,185 @@ strip() { sed -E 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | tr -d '\r' | sed -E '1s/^\^D//'
 # so every call runs inside a pseudo-terminal with stdin closed.
 run_tty() { script -q /dev/null "$@" < /dev/null 2>&1 | strip; }
 
-[ -x "$AGY" ] || { echo "agy not found at $AGY (install: https://antigravity.google/docs/getting-started)" >&2; exit 1; }
+show_log() {
+  if [ ! -s "$LOG" ]; then
+    printf 'no runs logged yet (%s)\n' "$LOG"
+    return 0
+  fi
+  awk -F'\t' -v log_path="$LOG" '
+    function weekly(v,   a) {
+      if (v == "" || v == "?") return ""
+      split(v, a, "/")
+      return (a[1] == "" || a[1] == "?") ? "" : a[1]
+    }
+    BEGIN { w = 5 }
+    NR == 1 || NF == 0 { next }
+    {
+      m = $4
+      if (!(m in runs)) {
+        models[++n] = m
+        if (length(m) > w) w = length(m)
+      }
+      runs[m]++
+      sec[m] += $2
+      tot_runs++
+      tot_sec += $2
+      if (($3 + 0) != 0) { fail[m]++; tot_fail++ }
+      if (first == "") first = $1
+      last = $1
+      if (qb == "") qb = weekly($8)
+      wa = weekly($9)
+      if (wa != "") qa = wa
+    }
+    END {
+      if (tot_runs == 0) {
+        printf "no runs logged yet (%s)\n", log_path
+        exit
+      }
+      printf "%-*s  %5s  %7s  %6s\n", w, "model", "runs", "min", "failed"
+      for (i = 1; i <= n; i++) {
+        m = models[i]
+        printf "%-*s  %5d  %7.1f  %6d\n", w, m, runs[m], sec[m] / 60, fail[m] + 0
+      }
+      printf "%-*s  %5d  %7.1f  %6d  %s .. %s\n", w, "total", tot_runs, tot_sec / 60, tot_fail + 0, first, last
+      if (qb != "" && qa != "") printf "gemini weekly: %s -> %s\n", qb, qa
+      else if (qb != "") printf "gemini weekly: %s\n", qb
+      else if (qa != "") printf "gemini weekly: %s\n", qa
+    }
+  ' "$LOG"
+}
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --usage)       run_tty "$AGY" usage | grep -E "Limit"; exit 0 ;;
-    --models)      run_tty "$AGY" models | grep -v Fetching; exit 0 ;;
-    --prompt-file) PROMPT_FILE="$2"; shift 2 ;;
-    --dir)         DIR="$2"; shift 2 ;;
-    --model)       MODEL="$2"; shift 2 ;;
-    --mode)        MODE="$2"; shift 2 ;;
-    --timeout)     TIMEOUT="$2"; shift 2 ;;
+    --usage)       need_agy; run_tty "$AGY" usage | grep -E "Limit"; exit 0 ;;
+    --models)      need_agy; run_tty "$AGY" models | grep -v Fetching; exit 0 ;;
+    --log)         show_log; exit 0 ;;
+    --prompt-file) [ $# -ge 2 ] || usage; PROMPT_FILE="$2"; shift 2 ;;
+    --dir)         [ $# -ge 2 ] || usage; DIR="$2"; shift 2 ;;
+    --model)       [ $# -ge 2 ] || usage; MODEL="$2"; shift 2 ;;
+    --mode)        [ $# -ge 2 ] || usage; MODE="$2"; shift 2 ;;
+    --timeout)     [ $# -ge 2 ] || usage; TIMEOUT="$2"; shift 2 ;;
+    --worktree)    WORKTREE=1; shift ;;
+    --apply)       [ $# -ge 2 ] || usage; DO_APPLY=1; APPLY_PATCH="$2"; shift 2 ;;
     *)             usage ;;
   esac
 done
 
+DIR="$(cd "$DIR" && pwd -P)" || { echo "no such dir: $DIR" >&2; exit 1; }
+case "$PROMPT_FILE" in ""|/*) ;; *) PROMPT_FILE="$PWD/$PROMPT_FILE" ;; esac
+case "$LOG" in ""|/*) ;; *) LOG="$PWD/$LOG" ;; esac
+case "$PATCH_DIR" in ""|/*) ;; *) PATCH_DIR="$PWD/$PATCH_DIR" ;; esac
+
+if [ "$DO_APPLY" -eq 1 ]; then
+  [ "$WORKTREE" -eq 0 ] && [ -z "$PROMPT_FILE" ] || usage
+  [ -n "$APPLY_PATCH" ] && [ -f "$APPLY_PATCH" ] || { echo "patch not found: $APPLY_PATCH" >&2; exit 1; }
+  case "$APPLY_PATCH" in /*) ;; *) APPLY_PATCH="$PWD/$APPLY_PATCH" ;; esac
+  TOP=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null) || { echo "not a git repo: $DIR" >&2; exit 1; }
+  git -C "$TOP" apply --check "$APPLY_PATCH" || exit 1
+  git -C "$TOP" apply "$APPLY_PATCH" || exit 1
+  git apply --stat "$APPLY_PATCH"
+  exit 0
+fi
+
 [ -n "$PROMPT_FILE" ] && [ -f "$PROMPT_FILE" ] || usage
 case "$MODE" in plan|accept-edits) ;; *) echo "mode must be plan or accept-edits" >&2; exit 2 ;; esac
+if [ "$WORKTREE" -eq 1 ] && [ "$MODE" != "accept-edits" ]; then
+  echo "--worktree requires --mode accept-edits" >&2
+  exit 2
+fi
+need_agy
 
-cd "$DIR"
+WT=""
+WT_ROOT=""
+DIFF_TMP=""
+TOP=""
+KEEP_WT=0
+cleanup() {
+  set +e
+  cd / 2>/dev/null || true
+  [ -n "$DIFF_TMP" ] && rm -f -- "$DIFF_TMP"
+  if [ -n "$WT" ] && [ "$KEEP_WT" -eq 0 ]; then
+    git -C "$TOP" worktree remove --force "$WT" 2>/dev/null || true
+    rm -rf -- "$WT" 2>/dev/null || true
+    git -C "$TOP" worktree prune 2>/dev/null || true
+    rmdir -- "$WT_ROOT" 2>/dev/null || true
+  fi
+}
+
+RUN_DIR="$DIR"
+if [ "$WORKTREE" -eq 1 ]; then
+  TOP=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null) || { echo "not a git repo: $DIR" >&2; exit 1; }
+  git -C "$TOP" rev-parse --verify HEAD >/dev/null 2>&1 || { echo "repo has no commits (HEAD missing): $TOP" >&2; exit 1; }
+  REL=$(git -C "$DIR" rev-parse --show-prefix)
+
+  # agy refuses writes under the system temp dir, so the worktree sits next to the repo.
+  WT_ROOT="${AGY_RUN_WORKTREES:-$(dirname "$TOP")/.agy-worktrees}"
+  mkdir -p -- "$WT_ROOT" || { echo "cannot create worktree folder $WT_ROOT (set AGY_RUN_WORKTREES)" >&2; exit 1; }
+  WT=$(mktemp -d "$WT_ROOT/$(basename "$TOP").XXXXXX")
+  trap cleanup EXIT
+  DIFF_TMP=$(mktemp "${TMPDIR:-/tmp}/agy-diff.XXXXXX")
+
+  git -C "$TOP" worktree add --quiet --detach "$WT" HEAD
+  # Carry uncommitted changes into WT so its index matches the user's state, then diff agy's edits against BASE_TREE.
+  git -C "$TOP" diff --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --binary HEAD > "$DIFF_TMP"
+  if [ -s "$DIFF_TMP" ]; then
+    git -C "$WT" apply --index --whitespace=nowarn "$DIFF_TMP"
+  fi
+  rm -f -- "$DIFF_TMP"
+  DIFF_TMP=""
+
+  while IFS= read -r -d '' f; do
+    f="${f%/}"
+    case "$f" in */*) [ -d "$WT/${f%/*}" ] || mkdir -p -- "$WT/${f%/*}" ;; esac
+    cp -RpP -- "$TOP/$f" "$WT/$f"
+  done < <(git -C "$TOP" ls-files --others --exclude-standard -z)
+
+  git -C "$WT" add -A
+  BASE_TREE=$(git -C "$WT" write-tree)
+  mkdir -p -- "$WT/$REL"
+  RUN_DIR="$WT/$REL"
+fi
+
+# Per-run log (TSV): start, seconds, exit, model, mode, dir, prompt, Gemini weekly/5h remaining before -> after.
+quota() { run_tty "$AGY" usage | awk '/^Gemini/ && /Weekly/ {w=$(NF-3)} /^Gemini/ && /Five Hour/ {f=$(NF-3)} END {print w"/"f}'; }
+mkdir -p "$(dirname "$LOG")"
+[ -s "$LOG" ] || printf 'start\tseconds\texit\tmodel\tmode\tdir\tprompt\tgemini_weekly_5h_before\tgemini_weekly_5h_after\n' > "$LOG"
+Q_BEFORE="$(quota || echo ?)"
+START="$(date +%s)"
+START_HUMAN="$(date '+%Y-%m-%d %H:%M')"
+
+cd "$RUN_DIR"
+set +e
 run_tty timeout "$TIMEOUT" "$AGY" -p "$(cat "$PROMPT_FILE")" --model "$MODEL" --mode "$MODE"
+RC=${PIPESTATUS[0]}
+set -e
+
+set +e
+if [ "$WORKTREE" -eq 1 ]; then
+  cd "$TOP"
+  PNAME="$(basename "$PROMPT_FILE")"
+  PSTEM="${PNAME%.*}"
+  [ -n "$PSTEM" ] || PSTEM="$PNAME"
+  PATCH_FILE="$PATCH_DIR/$(date '+%Y%m%d-%H%M%S')-${PSTEM}-$$.patch"
+  if mkdir -p -- "$PATCH_DIR" && \
+     git -C "$WT" add -A && \
+     git -C "$WT" diff --no-color --no-ext-diff --no-textconv --src-prefix=a/ --dst-prefix=b/ --cached --binary "$BASE_TREE" > "$PATCH_FILE"; then
+    if [ -s "$PATCH_FILE" ]; then
+      printf 'patch: %s\n' "$PATCH_FILE"
+      git apply --stat "$PATCH_FILE"
+    else
+      rm -f -- "$PATCH_FILE"
+      echo "patch: none (agy changed nothing)"
+    fi
+  else
+    rm -f -- "$PATCH_FILE" 2>/dev/null || true
+    echo "patch failed; agy's work is kept in $WT" >&2
+    KEEP_WT=1
+  fi
+fi
+
+Q_AFTER="$(quota || echo ?)"
+printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$START_HUMAN" "$(( $(date +%s) - START ))" \
+  "$RC" "$MODEL" "$MODE" "$DIR" "$(basename "$PROMPT_FILE")" "$Q_BEFORE" "$Q_AFTER" >> "$LOG"
+set -e
+exit "$RC"
