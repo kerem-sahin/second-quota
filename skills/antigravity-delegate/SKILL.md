@@ -1,0 +1,64 @@
+---
+name: antigravity-delegate
+description: Hand well-defined work from Claude Code to Google Antigravity's CLI (agy) so it runs on the user's Google AI Pro/Ultra quota instead of their Claude limit. Use for multi-file reading, repo scans, research summaries and clearly scoped code edits that the main model has already planned. Claude keeps planning, decisions, review, commits and anything touching shared resources. Requires agy installed and signed in.
+---
+
+# antigravity-delegate
+
+The main model plans; Antigravity executes; the main model reviews. Antigravity is a second quota, not an unlimited one: in tests one small task cost about 1% of the weekly Gemini quota and about 1.5–3% of the weekly Claude/GPT quota on Google AI Pro. Each call has a fixed start-up cost, so tiny jobs are not worth sending.
+
+## When to send work
+
+| Work | Where |
+|---|---|
+| Read/summarize 6+ files, scan a repo or docs, research | agy, `gemini-4-hydrogen-medium`, `--mode plan` |
+| Clearly scoped code change you already planned (files, lines, rules known) | agy, `gemini-4-hydrogen-xhigh`, `--mode accept-edits` |
+| Second opinion on a hard decision | agy, `gemini-4-hydrogen-xhigh`, `--mode plan` |
+| Antigravity's Claude models (`claude-sonnet-5-5-*`) | Only as a fallback: their quota is small |
+| Planning, decisions, reviewing diffs, commits, push, deploy, accounts, payments | Never: main model |
+| iOS Simulator, parallel edits to `project.pbxproj`, builds while another agent builds | Never |
+| One-file edit, short question, anything already in context | Do it yourself |
+
+Before a large batch, check quota with `agy-run.sh --usage`. If the relevant weekly limit is under ~10%, fall back to Claude subagents.
+
+## How to call
+
+Write the brief to a file in the scratchpad, then run:
+
+```bash
+~/.claude/skills/antigravity-delegate/agy-run.sh --prompt-file BRIEF.txt --dir /path/to/repo [--model ID] [--mode plan|accept-edits]
+```
+
+Defaults: `gemini-4-hydrogen-xhigh`, `--mode plan` (read-only), 900 s timeout. `--mode accept-edits` lets it write files; use it only for code tasks. Never pass `--dangerously-skip-permissions`. Run it with a Bash timeout of at least the task's timeout.
+
+If the main model or another agent may edit the same repo at the same time, give agy its own git worktree (`git worktree add ../<repo>-agy -b agy-<task>`), then move the reviewed diff over with `git diff | git apply` and remove the worktree.
+
+## Brief template
+
+```
+Task (<language/framework>, project "<name>"). Read CLAUDE.md / AGENTS.md in this folder first and follow it.
+
+Goal: <what and why, 1-3 sentences>.
+
+Change ONLY these places:
+1. <path>:<lines> — <exact change>
+2. ...
+
+Rules: <project rules that matter here>. Minimal diff, keep existing style, no new comments unless one short line is needed, don't touch other files, don't rename anything, don't run shell commands, builds or git.
+When done, reply with a short list of what you changed per file.
+```
+
+For read-only work, state the question, the paths or folders, what to ignore, and the answer length; add "Do not modify any files."
+
+## After every run
+
+- The report says what agy meant to do, not what it did. Read `git diff` yourself.
+- Build or test as the project requires (one build at a time per project).
+- Commit only when the user asks.
+
+## Known quirks (agy 1.5.x)
+
+- Without a TTY, `agy -p` hangs or prints nothing; `agy-run.sh` wraps it in `script` with stdin closed.
+- `--output-format json` returned empty output in tests; use the default text.
+- Quota percentages are rounded, so single small tasks may show 0–2% changes.
+- Model ids change with releases: `agy-run.sh --models`.
