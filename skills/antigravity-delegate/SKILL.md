@@ -14,6 +14,7 @@ The main model plans; Antigravity executes; the main model reviews. Antigravity 
 | Read/summarize 6+ files, scan a repo or docs, research | agy, `gemini-4-hydrogen-medium`, `--mode plan` |
 | Clearly scoped code change you already planned (files, lines, rules known) | agy, `gemini-4-hydrogen-xhigh`, `--mode accept-edits` |
 | Second opinion on a hard decision | agy, `gemini-4-hydrogen-xhigh`, `--mode plan` |
+| Images code cannot draw (illustrations, photo-like scenes, store or marketing art) | agy, `gemini-4-hydrogen-medium`, `--mode accept-edits`, see "Images" |
 | Antigravity's Claude models (`claude-sonnet-5-5-*`) | Only as a fallback: their quota is small |
 | Planning, decisions, reviewing diffs, commits, push, deploy, accounts, payments | Never: main model |
 | iOS Simulator, parallel edits to `project.pbxproj`, builds while another agent builds | Never |
@@ -51,6 +52,12 @@ When done, reply with a short list of what you changed per file.
 ```
 
 For read-only work, state the question, the paths or folders, what to ignore, and the answer length; add "Do not modify any files."
+
+## Images
+
+agy can generate raster images through its `image-generator` subagent (`generate_image`); Claude cannot. Flat icons, logos and UI are still better as code (SVG) by Claude. In a test a 1024×1024 PNG took 33 s and about 1% of the 5-hour Gemini quota.
+
+Brief: describe the picture (subject, style, colors, mood, aspect, "no text" if wanted), name the output file and folder, and add: "Use a real image generation tool only; do not draw it with code (no SVG, Python or HTML). If you have no such tool, create no file and say so. Reply with the tool used, file path and pixel size." Run it with `--dir` set to the target folder (not the system temp folder), then look at the image yourself before using it.
 
 ## After every run
 

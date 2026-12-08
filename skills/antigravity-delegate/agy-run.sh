@@ -50,7 +50,7 @@ show_log() {
       return (a[1] == "" || a[1] == "?") ? "" : a[1]
     }
     BEGIN { w = 5 }
-    NR == 1 || NF == 0 { next }
+    $1 == "start" || NF == 0 { next }
     {
       m = $4
       if (!(m in runs)) {
@@ -167,6 +167,10 @@ if [ "$WORKTREE" -eq 1 ]; then
 
   while IFS= read -r -d '' f; do
     f="${f%/}"
+    if [ ! -L "$TOP/$f" ] && [ -d "$TOP/$f" ] && [ -e "$TOP/$f/.git" ]; then
+      printf 'skipped nested repo: %s\n' "$f" >&2
+      continue
+    fi
     case "$f" in */*) [ -d "$WT/${f%/*}" ] || mkdir -p -- "$WT/${f%/*}" ;; esac
     cp -RpP -- "$TOP/$f" "$WT/$f"
   done < <(git -C "$TOP" ls-files --others --exclude-standard -z)

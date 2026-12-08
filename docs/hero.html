@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- Source of docs/hero.png. Render with docs/render-hero.sh -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --paper: #F3EFE7;
+    --ink: #17191E;
+    --muted: #686A70;
+    --night: #14213A;
+    --night-2: #1C2B48;
+    --night-text: #DCE3F0;
+    --night-dim: #8B98B3;
+    --teal: #0E6B63;
+    --sky: #8FC4F2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1600px; height: 900px; }
+  body {
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
+    color: var(--ink);
+    display: grid;
+    grid-template-rows: 120px 1fr 150px;
+    background: var(--paper);
+  }
+  .mono { font-family: "SF Mono", Menlo, monospace; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 72px; border-bottom: 1.5px solid var(--ink);
+  }
+  .word { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; }
+  .word span { color: var(--teal); }
+  .tag { font-size: 22px; color: var(--muted); }
+  .tag b { color: var(--ink); font-weight: 600; }
+
+  main { display: grid; grid-template-columns: 1fr 1fr; position: relative; }
+  .side { padding: 64px 72px 0; }
+  .side.claude { background: var(--paper); }
+  .side.agy { background: var(--night); color: var(--night-text); padding-left: 120px; }
+  .role { font-size: 16px; letter-spacing: 0.16em; color: var(--muted); }
+  .agy .role { color: var(--night-dim); }
+  .name { margin-top: 14px; font-size: 76px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+  .agy .name { color: #fff; }
+  .name small { font-size: 26px; font-weight: 500; letter-spacing: 0; color: var(--muted); margin-left: 10px; }
+  .agy .name small { color: var(--night-dim); }
+  ul { list-style: none; margin-top: 34px; }
+  li { font-size: 25px; line-height: 1.25; padding: 13px 0; border-top: 1px solid rgba(23,25,30,0.14); display: flex; gap: 16px; }
+  .agy li { border-top-color: rgba(220,227,240,0.14); }
+  li i { font-style: normal; width: 26px; color: var(--teal); font-weight: 700; }
+  .agy li i { color: var(--sky); }
+
+  .ticket {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 14px;
+    font-size: 19px; padding: 14px 22px; border-radius: 6px;
+    box-shadow: 0 10px 26px rgba(10,15,30,0.22);
+    white-space: nowrap;
+  }
+  .ticket.brief { top: 120px; background: #fff; color: var(--ink); border: 1.5px dashed var(--ink); }
+  .ticket.patch { top: 480px; background: var(--sky); color: var(--night); }
+  .ticket .arrow { font-size: 24px; font-weight: 700; }
+
+  footer {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border-top: 1.5px solid var(--ink); background: var(--paper);
+  }
+  .stat { padding: 26px 0 0 72px; border-left: 1px solid rgba(23,25,30,0.14); }
+  .stat:first-child { border-left: 0; }
+  .stat b { display: block; font-size: 44px; letter-spacing: -0.03em; font-weight: 800; }
+  .stat span { font-size: 18px; color: var(--muted); }
+</style>
+</head>
+<body>
+  <header>
+    <div class="word mono">second<span>-</span>quota</div>
+    <div class="tag">A Claude Code skill for <b>Google AI Pro</b> subscribers</div>
+  </header>
+
+  <main>
+    <section class="side claude">
+      <div class="role mono">THE LEAD</div>
+      <div class="name">Claude</div>
+      <ul>
+        <li><i>→</i>talks to you and plans the work</li>
+        <li><i>→</i>writes a precise brief</li>
+        <li><i>→</i>reviews every diff, builds, tests</li>
+        <li><i>→</i>decides, commits only when you ask</li>
+      </ul>
+    </section>
+    <section class="side agy">
+      <div class="role mono">THE HIRED HANDS</div>
+      <div class="name">agy<small>Gemini, via Antigravity</small></div>
+      <ul>
+        <li><i>→</i>writes the code Claude planned</li>
+        <li><i>→</i>reads twenty files at once</li>
+        <li><i>→</i>makes images code can't draw</li>
+        <li><i>→</i>runs on the quota you already pay for</li>
+      </ul>
+    </section>
+
+    <div class="ticket brief mono">brief.txt <span class="arrow">→</span></div>
+    <div class="ticket patch mono"><span class="arrow">←</span> patch · 20 files</div>
+  </main>
+
+  <footer>
+    <div class="stat"><b>20 files</b><span>one iOS feature, all code by agy</span></div>
+    <div class="stat"><b>19 min</b><span>of agy work</span></div>
+    <div class="stat"><b>10 pts</b><span>of Claude's 5-hour limit</span></div>
+    <div class="stat"><b>94 / 94</b><span>security-rule tests passed</span></div>
+  </footer>
+</body>
+</html>
