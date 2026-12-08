@@ -1,6 +1,6 @@
 ---
 name: antigravity-delegate
-description: Hand well-defined work from Claude Code to Google Antigravity's CLI (agy) so it runs on the user's Google AI Pro/Ultra quota instead of their Claude limit. Use for multi-file reading, repo scans, research summaries and clearly scoped code edits that the main model has already planned. Claude keeps planning, decisions, review, commits and anything touching shared resources. Requires agy installed and signed in.
+description: Hand well-defined work from Claude Code to Google Antigravity's CLI (agy) so it runs on the user's Google AI Pro/Ultra quota instead of their Claude limit. Use for multi-file reading, repo scans, research summaries and clearly scoped code edits that the main model has already planned. Claude keeps planning, decisions, review, commits and anything touching shared resources. Also use when the user asks to review their CLAUDE.md for second-quota. Requires agy installed and signed in.
 ---
 
 # antigravity-delegate
@@ -58,6 +58,15 @@ For read-only work, state the question, the paths or folders, what to ignore, an
 agy can generate raster images through its `image-generator` subagent (`generate_image`); Claude cannot. Flat icons, logos and UI are still better as code (SVG) by Claude. In a test a 1024×1024 PNG took 33 s and about 1% of the 5-hour Gemini quota.
 
 Brief: describe the picture (subject, style, colors, mood, aspect, "no text" if wanted), name the output file and folder, and add: "Use a real image generation tool only; do not draw it with code (no SVG, Python or HTML). If you have no such tool, create no file and say so. Reply with the tool used, file path and pixel size." Run it with `--dir` set to the target folder (not the system temp folder), then look at the image yourself before using it.
+
+## Reviewing the user's CLAUDE.md
+
+Do this right after installation, or when the user asks to review their CLAUDE.md for second-quota. Many users already have delegation rules (subagents, model choices, "read 6+ files with a cheap model"), and the snippet appended by `install.sh` then repeats or contradicts them.
+
+1. Read `~/.claude/CLAUDE.md` (and the project's CLAUDE.md if the user names one).
+2. Look for: subagent or model routing for the same jobs agy takes (bulk reading, planned code, images); duplicate or outdated agy sections (no image line, a manual worktree instead of `--worktree`); rules agy must not break (commits, shared resources such as simulators or build locks); thresholds that differ between sections.
+3. Propose one routing table: job | first choice | fallback. Keep the user's own thresholds, wording and language; change as little as possible. Jobs that need Claude's tools (simulator, MCP, browser) or Claude-quality review stay with Claude subagents.
+4. Write the proposal to a separate draft file, show the user what changes and why, and replace their CLAUDE.md only after an explicit yes, keeping a backup.
 
 ## After every run
 

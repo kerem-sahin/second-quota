@@ -107,4 +107,9 @@ else
   cat "$SNIPPET"
 fi
 
+if [ -f "$CLAUDE_MD" ] && grep -Eiq 'subagent|sub-agent|haiku|sonnet|opus|delegat' "$CLAUDE_MD"; then
+  echo "note: your CLAUDE.md already has delegation or model rules that may overlap with agy's."
+  echo '      In Claude Code, ask: "Review my CLAUDE.md for second-quota". Claude proposes one merged routing table and changes nothing without your OK.'
+fi
+
 echo "Done. Try: ~/.claude/skills/antigravity-delegate/agy-run.sh --usage"

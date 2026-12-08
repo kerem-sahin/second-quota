@@ -62,6 +62,8 @@ Requirements: macOS or Linux, [Claude Code](https://claude.com/claude-code), and
 
 `install.sh` checks that `agy` is installed and signed in, links the skill into `~/.claude/skills/` (so a `git pull` updates it) and, with `--add-claude-md`, adds the routing rules in [`claude-md-snippet.md`](claude-md-snippet.md) to `~/.claude/CLAUDE.md`; without the flag it only prints them. Running it again changes nothing. It never replaces an existing skill folder unless you pass `--force`, which keeps the old one as a `.bak`. If `agy` isn't at `~/.local/bin/agy`, set `AGY_BIN=/path/to/agy`.
 
+**Already have delegation rules?** If your CLAUDE.md already sends work to subagents or picks models per job, the appended rules can overlap with them. `install.sh` warns when it sees such rules; then ask Claude Code: "Review my CLAUDE.md for second-quota". It proposes one merged routing table (job, first choice, fallback) in a separate draft, keeping your own thresholds and language, and changes nothing without your OK.
+
 <details>
 <summary>Manual install</summary>
 
@@ -125,7 +127,7 @@ You ──► Claude Code: plans, writes a precise brief
 
 Claude Code kullanıyorsan ve Google AI Pro üyeliğin varsa (öğrenciler çoğu zaman ücretsiz ya da indirimli alıyor), Claude limitin biterken Antigravity kotan boşta kalıyor. Bu skill ile sen yine Claude'la konuşursun: Claude planlar, karar verir, kontrol eder. Planı belli kodu yazmak, çok sayıda dosyayı okumak ve görsel üretmek gibi işleri gerektiğinde, saatlik eleman çağırır gibi Antigravity CLI'a (`agy`) yaptırır. Böylece aynı Claude limitiyle daha çok iş çıkar.
 
-Kurulum: `agy`'yi kurup giriş yap, sonra repoyu klonla ve `./install.sh --add-claude-md` çalıştır. Gerçek işlerdeki ölçümler yukarıda ("Results so far"). İpucu: her iş için kısa, yeni bir Claude oturumu aç; uzun oturumda maliyet şişer. Resmî bir Anthropic ya da Google ürünü değildir, deneyseldir.
+Kurulum: `agy`'yi kurup giriş yap, sonra repoyu klonla ve `./install.sh --add-claude-md` çalıştır. CLAUDE.md'nde zaten alt ajan ya da model kuralların varsa Claude Code'a "Review my CLAUDE.md for second-quota" de; çakışmaları tek tabloda birleştiren bir taslak önerir. Gerçek işlerdeki ölçümler yukarıda ("Results so far"). İpucu: her iş için kısa, yeni bir Claude oturumu aç; uzun oturumda maliyet şişer. Resmî bir Anthropic ya da Google ürünü değildir, deneyseldir.
 
 ## License
 
