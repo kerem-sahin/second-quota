@@ -36,7 +36,24 @@ Measured on Claude Pro + Google AI Pro, `agy` 1.5.25, December 2026. Each task r
 | Web game (vanilla JS): personal score as a pure function with a test, shown on the result screen and profile | 1 | 2 min | nothing | +2 points | +1 point | 0 / −1 point |
 | An illustration (example below) | 1 | 33 s | nothing | small, not measured | — | ≈1 point |
 
-Every build and test that could run passed on the first try, including 94 security-rule tests. All of the code was written by `agy`; Claude planned and reviewed it. Not measured yet: the same tasks done by Claude alone, which would turn "more work for the same limit" into a number.
+Every build and test that could run passed on the first try, including 94 security-rule tests. All of the code was written by `agy`; Claude planned and reviewed it.
+
+### Same task, with and without agy
+
+Two tasks were done twice from the same commit, in fresh sessions with the same task text: once with this skill, once by Claude alone (no `agy`, no subagents). Token totals come from the session transcripts; "cost" weighs them like API prices (output 5×, cache reads 0.1×, cache writes 1.25× input).
+
+| Task | Claude 5-hour limit | Output tokens | Cache reads | Weighted cost | Wall time | Result |
+|---|---|---|---|---|---|---|
+| iOS game (SwiftUI): personal score + Game Center leaderboards, 12 files, ~310 lines. **With agy** | +2 points | 19.0 K | 2.63 M | 0.49 M | 13 min | builds, 38 tests pass, 0 fixes |
+| Same task, **Claude alone** | +3 points | 26.8 K | 3.38 M | 0.61 M | 4 min | builds after 2 fixes, 39 tests pass |
+| Web game: personal score, 3 files, ~45 lines. With agy / Claude alone | +2 / +2 points | — | — | — | 3 / 2 min | same |
+
+What this shows so far:
+- **On a mid-sized task the saving is about 20%, not more.** Most of Claude's cost is reading the project and the conversation, and Claude still does that to plan and review. `agy` only takes over the writing.
+- **It is slower.** `agy` start-up and the patch round trip made the job three times longer.
+- **Quality was the same.** Both versions made nearly the same design; each had one small advantage the other lacked.
+- **Small tasks gain nothing**, as expected, which is why they stay with Claude.
+- The larger win is likely on big jobs (the 20-file task above) and on bulk reading, where Claude doesn't have to load the files at all. That comparison is not measured yet.
 
 Antigravity also offers Claude models, but their quota there is much smaller; route work to Gemini and keep those as a fallback.
 
@@ -127,7 +144,7 @@ You ──► Claude Code: plans, writes a precise brief
 
 Claude Code kullanıyorsan ve Google AI Pro üyeliğin varsa (öğrenciler çoğu zaman ücretsiz ya da indirimli alıyor), Claude limitin biterken Antigravity kotan boşta kalıyor. Bu skill ile sen yine Claude'la konuşursun: Claude planlar, karar verir, kontrol eder. Planı belli kodu yazmak, çok sayıda dosyayı okumak ve görsel üretmek gibi işleri gerektiğinde, saatlik eleman çağırır gibi Antigravity CLI'a (`agy`) yaptırır. Böylece aynı Claude limitiyle daha çok iş çıkar.
 
-Kurulum: `agy`'yi kurup giriş yap, sonra repoyu klonla ve `./install.sh --add-claude-md` çalıştır. CLAUDE.md'nde zaten alt ajan ya da model kuralların varsa Claude Code'a "Review my CLAUDE.md for second-quota" de; çakışmaları tek tabloda birleştiren bir taslak önerir. Gerçek işlerdeki ölçümler yukarıda ("Results so far"). İpucu: her iş için kısa, yeni bir Claude oturumu aç; uzun oturumda maliyet şişer. Resmî bir Anthropic ya da Google ürünü değildir, deneyseldir.
+Kurulum: `agy`'yi kurup giriş yap, sonra repoyu klonla ve `./install.sh --add-claude-md` çalıştır. CLAUDE.md'nde zaten alt ajan ya da model kuralların varsa Claude Code'a "Review my CLAUDE.md for second-quota" de; çakışmaları tek tabloda birleştiren bir taslak önerir. Gerçek işlerdeki ölçümler yukarıda ("Results so far"). Aynı işi agy'li ve agy'siz yaptırdığımız karşılaştırmada orta boy bir işte Claude maliyeti yaklaşık %20 düştü, iş ise üç kat uzun sürdü; küçük işte fark yok. İpucu: her iş için kısa, yeni bir Claude oturumu aç; uzun oturumda maliyet şişer. Resmî bir Anthropic ya da Google ürünü değildir, deneyseldir.
 
 ## License
 
