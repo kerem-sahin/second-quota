@@ -16,6 +16,8 @@ PATCH_DIR="${AGY_RUN_PATCHES:-$HOME/.local/state/agy-run/patches}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 HELP="https://github.com/kerem-sahin/second-quota#"
 LOW_QUOTA=10
+MEDIA_ROOT="${AGY_RUN_MEDIA:-$HOME/.local/state/agy-run/media}"
+CHUNK=120
 
 # die ANCHOR MESSAGE [EXIT]: print an error with a link to its README troubleshooting entry.
 die() { printf 'error: %s\n  help: %s%s\n' "$2" "$HELP" "$1" >&2; exit "${3:-1}"; }
@@ -31,6 +33,7 @@ Usage:
   agy-run.sh --usage                    # remaining Antigravity quota
   agy-run.sh --models                   # available model ids
   agy-run.sh --doctor                   # setup check to paste into a bug report
+  agy-run.sh --prep-media FILE [--chunk SECONDS]  # audio/video -> small timed pieces for agy (needs ffmpeg)
 Defaults: --model gemini-4-hydrogen-xhigh --mode plan (read-only) --timeout 900
 EOF
   exit 2
@@ -59,6 +62,43 @@ redact() {
   # A very short user name would also match inside ordinary words, so it is only replaced from 3 letters up.
   [ ${#u} -ge 3 ] && e=(-e "s#(^|[^[:alnum:]])$u([^[:alnum:]]|\$)#\\1<user>\\2#g")
   sed -E -e "s#$HOME#~#g" "${e[@]}" -e 's#[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}#<email>#g'
+}
+
+# Audio/video for agy: it refuses files over 100 MB and its timestamps drift on long recordings,
+# so cut the file into small pieces whose names carry their start second (parca-0480s.m4a = 08:00).
+prep_media() {
+  local src="$1" dur stem out s name is_video
+  command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || die ffmpeg-not-found "ffmpeg not found"
+  [ -f "$src" ] || { echo "error: no such file: $src" >&2; exit 1; }
+  case "$CHUNK" in ''|*[!0-9]*) echo "error: --chunk must be a number of seconds" >&2; exit 2 ;; esac
+  [ "$CHUNK" -ge 10 ] || { echo "error: --chunk must be at least 10 seconds" >&2; exit 2; }
+  dur="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$src" 2>/dev/null | awk '{d = int($1); if ($1 > d) d++; print d}')"
+  [ -n "$dur" ] || die audio-or-video-fails "ffmpeg cannot read $src"
+  is_video=0
+  ffprobe -v error -select_streams v:0 -show_entries stream=codec_type -of csv=p=0 "$src" 2>/dev/null | grep -q video && is_video=1
+  # Still images inside audio files (cover art) are not video.
+  case "$(printf '%s' "${src##*.}" | tr '[:upper:]' '[:lower:]')" in mp3|m4a|wav|aac|flac|ogg|opus|aiff|aif) is_video=0 ;; esac
+  mkdir -p -- "$MEDIA_ROOT"
+  find "$MEDIA_ROOT" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf -- {} + 2>/dev/null || true
+  stem="$(basename "$src")"; stem="${stem%.*}"
+  out="$(mktemp -d "$MEDIA_ROOT/$(date '+%Y%m%d-%H%M%S')-${stem//[^[:alnum:]_-]/_}.XXXX")"
+  s=0
+  while [ "$s" -le "$dur" ]; do
+    [ "$s" -lt "$dur" ] || [ "$s" -eq 0 ] || break
+    if [ "$is_video" -eq 1 ]; then
+      name="$(printf 'parca-%04ds.mp4' "$s")"
+      ffmpeg -loglevel error -nostdin -ss "$s" -t "$CHUNK" -i "$src" -vf "scale=-2:'min(720,ih)'" \
+        -c:v libx264 -preset veryfast -crf 28 -c:a aac -b:a 64k -ac 1 "$out/$name" || die audio-or-video-fails "ffmpeg failed on $src"
+    else
+      name="$(printf 'parca-%04ds.m4a' "$s")"
+      ffmpeg -loglevel error -nostdin -ss "$s" -t "$CHUNK" -i "$src" -vn -c:a aac -b:a 64k -ac 1 "$out/$name" || die audio-or-video-fails "ffmpeg failed on $src"
+    fi
+    s=$((s + CHUNK))
+  done
+  printf 'media: %s\n' "$out"
+  printf 'pieces: %s x up to %ss, %s, %ss in total; a piece named parca-0480s starts at 08:00\n' \
+    "$(find "$out" -type f | wc -l | tr -d ' ')" "$CHUNK" "$([ "$is_video" -eq 1 ] && echo video || echo audio)" "$dur"
+  ls -1 "$out"
 }
 
 doctor() {
@@ -90,6 +130,11 @@ doctor() {
         printf '%-18s %s MISSING (see #unknown-model)\n' "model" "$m"
       fi
     done
+  fi
+  if command -v ffmpeg >/dev/null; then
+    printf '%-18s %s\n' "ffmpeg" "$(ffmpeg -version 2>/dev/null | head -n 1 | awk '{print $3}') (for --prep-media)"
+  else
+    printf '%-18s %s\n' "ffmpeg" "not found; only needed for audio/video (see #ffmpeg-not-found)"
   fi
   skill="$HOME/.claude/skills/antigravity-delegate"
   if [ -L "$skill" ]; then
@@ -169,6 +214,8 @@ while [ $# -gt 0 ]; do
     --models)      need_agy; run_tty "$AGY" models | grep -v Fetching; exit 0 ;;
     --log)         show_log; exit 0 ;;
     --doctor)      doctor 2>&1 | redact; exit 0 ;;
+    --prep-media)  [ $# -ge 2 ] || usage; PREP_MEDIA="$2"; shift 2 ;;
+    --chunk)       [ $# -ge 2 ] || usage; CHUNK="$2"; shift 2 ;;
     --prompt-file) [ $# -ge 2 ] || usage; PROMPT_FILE="$2"; shift 2 ;;
     --dir)         [ $# -ge 2 ] || usage; DIR="$2"; shift 2 ;;
     --model)       [ $# -ge 2 ] || usage; MODEL="$2"; shift 2 ;;
@@ -179,6 +226,11 @@ while [ $# -gt 0 ]; do
     *)             usage ;;
   esac
 done
+
+if [ -n "${PREP_MEDIA:-}" ]; then
+  prep_media "$PREP_MEDIA"
+  exit 0
+fi
 
 DIR_ARG="$DIR"
 DIR="$(cd "$DIR" 2>/dev/null && pwd -P)" || { echo "error: no such folder: $DIR_ARG" >&2; exit 1; }

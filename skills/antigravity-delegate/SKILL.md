@@ -1,6 +1,6 @@
 ---
 name: antigravity-delegate
-description: Hand well-defined work from Claude Code to Google Antigravity's CLI (agy) so it runs on the user's Google AI Pro/Ultra quota instead of their Claude limit. Use for multi-file reading, repo scans, research summaries and clearly scoped code edits that the main model has already planned. Claude keeps planning, decisions, review, commits and anything touching shared resources. Also use when the user asks to review their CLAUDE.md for second-quota. Requires agy installed and signed in.
+description: Hand well-defined work from Claude Code to Google Antigravity's CLI (agy) so it runs on the user's Google AI Pro/Ultra quota instead of their Claude limit. Use for multi-file reading, repo scans, research summaries, clearly scoped code edits that the main model has already planned, and for listening to audio or watching video (Claude cannot hear; agy can). Claude keeps planning, decisions, review, commits and anything touching shared resources. Also use when the user asks to review their CLAUDE.md for second-quota. Requires agy installed and signed in.
 ---
 
 # antigravity-delegate
@@ -15,6 +15,7 @@ The main model plans; Antigravity executes; the main model reviews. Antigravity 
 | Clearly scoped code change you already planned (files, lines, rules known) | agy, `gemini-4-hydrogen-xhigh`, `--mode accept-edits` |
 | Second opinion on a hard decision | agy, `gemini-4-hydrogen-xhigh`, `--mode plan` |
 | Images code cannot draw (illustrations, photo-like scenes, store or marketing art) | agy, `gemini-4-hydrogen-medium`, `--mode accept-edits`, see "Images" |
+| Listening to audio or watching video with sound: voice recordings, screen recordings of bugs, sound effects, tone, edits | agy, `gemini-4-neon-medium`, `--mode plan`, see "Audio and video" |
 | Antigravity's Claude models (`claude-sonnet-5-5-*`) | Only as a fallback: their quota is small |
 | Planning, decisions, reviewing diffs, commits, push, deploy, accounts, payments | Never: main model |
 | iOS Simulator, parallel edits to `project.pbxproj`, builds while another agent builds | Never |
@@ -58,6 +59,19 @@ For read-only work, state the question, the paths or folders, what to ignore, an
 agy can generate raster images through its `image-generator` subagent (`generate_image`); Claude cannot. Flat icons, logos and UI are still better as code (SVG) by Claude. In a test a 1024×1024 PNG took 33 s and about 1% of the 5-hour Gemini quota.
 
 Brief: describe the picture (subject, style, colors, mood, aspect, "no text" if wanted), name the output file and folder, and add: "Use a real image generation tool only; do not draw it with code (no SVG, Python or HTML). If you have no such tool, create no file and say so. Reply with the tool used, file path and pixel size." Run it with `--dir` set to the target folder (not the system temp folder), then look at the image yourself before using it.
+
+## Audio and video
+
+Claude cannot hear, and sees video only as separate frames. agy's Gemini models take sound and picture together: speech with its tone, sounds that are not speech (a horn, a click, an error tone), a sentence cut off and started again, and what is on screen while someone talks. Use it when the user gives a recording, a screen capture with narration, a sound effect to judge, or a video to cut; not for a still screenshot (Claude reads those itself).
+
+Tested (December 2026, synthetic test files with known answers): `gemini-4-neon-medium` found 6/6 sentences, 8/8 non-speech sounds and the restarted sentence in a 40 s clip, and read every screen, line of narration and the bug in a 24 s screen recording, in 30–50 s per run and 0–1% of the 5-hour Gemini quota. `gemini-4-carbon-medium` was as accurate, 2–4 times slower and used 2–10%. When nothing is there it said so instead of inventing sounds.
+
+1. Prepare the file: `agy-run.sh --prep-media FILE [--chunk SECONDS]` (needs ffmpeg). It cuts the file into pieces of 120 s by default, compressed and named by their start second (`parca-0480s.m4a` starts at 08:00), in a new folder under `~/.local/state/agy-run/media/` that it prints as `media: <dir>`; folders older than 7 days are removed. Always do this: agy refuses files over 100 MB, and on one 11-minute file it heard the right word but gave 02:00 for 09:30; cut into pieces it gave 09:30.
+2. Run with `--dir <that folder> --model gemini-4-neon-medium --mode plan`.
+3. Brief: say the pieces are consecutive parts of one recording and how the names map to time; ask exactly what you need (sentences with mm:ss of the full recording, sounds that are not speech, tone, what is on screen, the bug being shown); ask for "emin değilim" (or "not sure") instead of guesses, and for a plain statement if it cannot hear or watch the files. Add "Do not modify any files."
+4. Treat the answer as notes from a good listener, not as proof: check timestamps that matter (e.g. extract a frame with ffmpeg and look at it) before cutting or fixing anything.
+
+Recordings go to Google. Do not send recordings with health or patient data, other people's private conversations, or anything the user has not shared for this purpose.
 
 ## Reviewing the user's CLAUDE.md
 

@@ -4,10 +4,10 @@
 
 **Your Google AI Pro quota, working for Claude Code.**
 
-You talk to Claude, the smartest model you have. When a job needs hands rather than judgment, Claude calls in Google's Antigravity CLI (`agy`) like an hourly worker: it writes code Claude has already planned, reads through a pile of files, or draws a picture. That work runs on the Antigravity quota that comes with Google AI Pro, which most Claude Code users leave unused, so the same Claude limit gets more done.
+You talk to Claude, the smartest model you have. When a job needs hands rather than judgment, Claude calls in Google's Antigravity CLI (`agy`) like an hourly worker: it writes code Claude has already planned, reads through a pile of files, draws a picture, or listens to a recording Claude can't hear. That work runs on the Antigravity quota that comes with Google AI Pro, which most Claude Code users leave unused, so the same Claude limit gets more done.
 
 - **Claude is the lead.** It plans, decides, writes a precise brief, reviews every change and talks to you.
-- **`agy` is the worker.** Gemini models do the bulk reading, the planned code, and images Claude cannot make.
+- **`agy` is the worker.** Gemini models do the bulk reading, the planned code, images Claude cannot make, and they are Claude's ears for audio and video.
 - **Quality stays under Claude's control.** Nothing `agy` writes reaches your code before Claude has read the diff and built or tested it.
 
 > Unofficial and experimental. Not affiliated with, endorsed by or supported by Anthropic or Google. It only calls the `agy` CLI you install and sign in to yourself; it does not touch credentials or bypass any limits.
@@ -21,6 +21,7 @@ You talk to Claude, the smartest model you have. When a job needs hands rather t
 | Reading 6+ files, scanning a repo or docs, research | `agy`, `gemini-4-hydrogen-medium`, read-only |
 | Code changes whose files and edits are already planned | `agy`, `gemini-4-hydrogen-xhigh`, in its own worktree |
 | Pictures code can't draw: illustrations, photo-like scenes, store and marketing art | `agy` image generation |
+| Listening to audio, watching video with sound: voice recordings, screen recordings of a bug, sound effects | `agy`, `gemini-4-neon-medium`, read-only, on small timed pieces |
 | Flat icons, logos, UI, diagrams | Claude, as SVG/code |
 | A one-file edit, a short question, anything already in context | Claude: handing it off would cost more than doing it |
 
@@ -35,6 +36,7 @@ Measured on Claude Pro + Google AI Pro, `agy` 1.5.25, December 2026. Each task r
 | iOS app (SwiftUI + Firebase): full-screen photo viewer, up to 5 photos per item (model, upload, offline queue, delete, security rules, tests), gallery and "1/3" badge; 20 files | 5 | 19 min | 1 small thing | +10 points | +1 point | −3 / −10 points |
 | Web game (vanilla JS): personal score as a pure function with a test, shown on the result screen and profile | 1 | 2 min | nothing | +2 points | +1 point | 0 / −1 point |
 | An illustration (example below) | 1 | 33 s | nothing | small, not measured | — | ≈1 point |
+| Listening and watching (test files with known answers, below) | 1 per file | 30–50 s | — | small | — | 0–1 point of the 5-hour |
 
 Every build and test that could run passed on the first try, including 94 security-rule tests. All of the code was written by `agy`; Claude planned and reviewed it.
 
@@ -54,6 +56,21 @@ What this shows so far:
 - **Quality was the same.** Both versions made nearly the same design; each had one small advantage the other lacked.
 - **Small tasks gain nothing**, as expected, which is why they stay with Claude.
 - The larger win is likely on big jobs (the 20-file task above) and on bulk reading, where Claude doesn't have to load the files at all. That comparison is not measured yet.
+
+### Claude's ears
+
+Claude can't hear. The usual workaround, a speech-to-text tool, turns audio into plain text and loses the tone, every sound that isn't speech, and the moment a sentence is cut off and started again. Gemini takes sound and picture together. The idea comes from [a video by Avenox](https://www.youtube.com/watch?v=rPlNCav-MmY); these are our own tests, on files made so the right answer was known:
+
+| Test | `gemini-4-neon-medium` | `gemini-4-carbon-medium` |
+|---|---|---|
+| 40 s clip: 6 sentences (one cut off and restarted), 8 sounds that aren't speech (chimes, a beep, noise), one spoken note to the editor | 6/6, 8/8, restart and note found; 49 s; 1 point of 5-hour | same; 176 s; 5 points |
+| 24 s phone screen recording with narration showing a save error | every screen, its text, all narration and the bug with its evidence; 40 s; 0 points | same; 96 s; 2 points |
+| A broken first version of that file: one sentence 14 times, nothing else | heard only that sentence, 12 of 14 starts at the right second; invented no sounds | all 14; invented no sounds |
+| 11-minute recording, 111 MB | refused: over agy's 100 MB limit | — |
+| Same, compressed to one file | right word, wrong time (02:00 instead of 09:30) | — |
+| Same, cut into 2-minute pieces named by start second | right word, right time (09:30) | — |
+
+So `agy-run.sh --prep-media FILE` always cuts recordings into compressed pieces named by their start second, and Neon, faster and cheaper here, is the default. The voice was synthetic, so reading emotion in a real voice wasn't tested. Recordings are sent to Google: keep private or health data out.
 
 Antigravity also offers Claude models, but their quota there is much smaller; route work to Gemini and keep those as a fallback.
 
@@ -110,6 +127,7 @@ $S --usage                                   # remaining Antigravity quota
 $S --models                                  # current model ids
 $S --log                                     # totals of past runs
 $S --doctor                                  # setup check for bug reports
+$S --prep-media talk.mov                     # audio/video -> timed pieces for agy (needs ffmpeg)
 $S --prompt-file brief.txt --dir ~/my-repo --mode plan                      # read-only
 $S --prompt-file brief.txt --dir ~/my-repo --mode accept-edits --worktree   # edits, returned as a patch
 $S --apply ~/.local/state/agy-run/patches/<file>.patch --dir ~/my-repo
@@ -165,6 +183,12 @@ Your files changed since `agy` started, so its patch no longer fits; `--apply` c
 ### Worktree could not be created
 `--worktree` needs a git repo with at least one commit and a writable folder next to it. Run `git init && git commit --allow-empty -m init` in a new repo, or set `export AGY_RUN_WORKTREES=~/agy-worktrees`.
 
+### ffmpeg not found
+Only needed for audio and video. `brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Debian/Ubuntu.
+
+### Audio or video fails
+ffmpeg could not read the file, or `agy` said a file is over 100 MB. Check the file plays, then run `--prep-media` again with smaller pieces: `--chunk 60`.
+
 ### Skill folder already exists
 `~/.claude/skills/antigravity-delegate` is from an older install. Run `./install.sh --force`; the old folder is kept as `.bak`.
 
@@ -172,7 +196,7 @@ Your files changed since `agy` started, so its patch no longer fits; `--apply` c
 
 Claude Code kullanıyorsan ve Google AI Pro üyeliğin varsa (öğrenciler çoğu zaman ücretsiz ya da indirimli alıyor), Claude limitin biterken Antigravity kotan boşta kalıyor. Bu skill ile sen yine Claude'la konuşursun: Claude planlar, karar verir, kontrol eder. Planı belli kodu yazmak, çok sayıda dosyayı okumak ve görsel üretmek gibi işleri gerektiğinde, saatlik eleman çağırır gibi Antigravity CLI'a (`agy`) yaptırır. Böylece aynı Claude limitiyle daha çok iş çıkar.
 
-Kurulum: `agy`'yi kurup giriş yap, sonra repoyu klonla ve `./install.sh --add-claude-md` çalıştır. CLAUDE.md'nde zaten alt ajan ya da model kuralların varsa Claude Code'a "Review my CLAUDE.md for second-quota" de; çakışmaları tek tabloda birleştiren bir taslak önerir. Gerçek işlerdeki ölçümler yukarıda ("Results so far"). Aynı işi agy'li ve agy'siz yaptırdığımız karşılaştırmada orta boy bir işte Claude maliyeti yaklaşık %20 düştü, iş ise üç kat uzun sürdü; küçük işte fark yok. Bir şey ters giderse `agy-run.sh --doctor` çalıştır; hata mesajları "Troubleshooting" bölümündeki çözüme bağlantı verir. İpucu: her iş için kısa, yeni bir Claude oturumu aç; uzun oturumda maliyet şişer. Resmî bir Anthropic ya da Google ürünü değildir, deneyseldir.
+Kurulum: `agy`'yi kurup giriş yap, sonra repoyu klonla ve `./install.sh --add-claude-md` çalıştır. CLAUDE.md'nde zaten alt ajan ya da model kuralların varsa Claude Code'a "Review my CLAUDE.md for second-quota" de; çakışmaları tek tabloda birleştiren bir taslak önerir. Gerçek işlerdeki ölçümler yukarıda ("Results so far"). Aynı işi agy'li ve agy'siz yaptırdığımız karşılaştırmada orta boy bir işte Claude maliyeti yaklaşık %20 düştü, iş ise üç kat uzun sürdü; küçük işte fark yok. Claude ses duyamıyor; ses kaydı ya da konuşmalı ekran kaydı verince Claude onu `--prep-media` ile parçalayıp Gemini Neon'a dinletiyor. Testte cümleleri, sesleri ve saniyelerini doğru buldu. Bir şey ters giderse `agy-run.sh --doctor` çalıştır; hata mesajları "Troubleshooting" bölümündeki çözüme bağlantı verir. İpucu: her iş için kısa, yeni bir Claude oturumu aç; uzun oturumda maliyet şişer. Resmî bir Anthropic ya da Google ürünü değildir, deneyseldir.
 
 ## License
 
