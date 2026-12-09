@@ -6,6 +6,9 @@ SNIPPET="$REPO/claude-md-snippet.md"
 ADD_CLAUDE_MD=0
 FORCE=0
 
+HELP="https://github.com/kerem-sahin/second-quota#"
+die() { printf 'error: %s\n  help: %s%s\n' "$2" "$HELP" "$1" >&2; exit 1; }
+
 usage() {
   echo "Usage: ./install.sh [--add-claude-md] [--force]" >&2
   exit 2
@@ -34,8 +37,7 @@ else
 fi
 
 if [ -z "$AGY" ]; then
-  echo "error: agy not found; install at https://antigravity.google/docs/getting-started" >&2
-  exit 1
+  die agy-not-found "agy not found"
 fi
 echo "ok: agy at $AGY"
 if [ "$AGY" != "$HOME/.local/bin/agy" ]; then
@@ -60,6 +62,7 @@ if [ "$SIGNED_IN" -eq 1 ]; then
   echo "ok: agy signed in"
 else
   echo 'warn: agy did not report quota; run `agy` once and sign in'
+  echo "  help: ${HELP}agy-not-signed-in"
 fi
 
 chmod +x "$RUNNER"
@@ -78,8 +81,7 @@ elif [ -L "$TARGET" ] || [ -e "$TARGET" ]; then
     ln -s "$SOURCE" "$TARGET"
     echo "ok: linked $TARGET (backed up previous to $BAK)"
   else
-    echo "error: $TARGET already exists (use --force to back up and replace)" >&2
-    exit 1
+    die skill-folder-already-exists "$TARGET already exists (use --force to back up and replace)"
   fi
 else
   ln -s "$SOURCE" "$TARGET"
@@ -112,4 +114,4 @@ if [ -f "$CLAUDE_MD" ] && grep -Eiq 'subagent|sub-agent|haiku|sonnet|opus|delega
   echo '      In Claude Code, ask: "Review my CLAUDE.md for second-quota". Claude proposes one merged routing table and changes nothing without your OK.'
 fi
 
-echo "Done. Try: ~/.claude/skills/antigravity-delegate/agy-run.sh --usage"
+echo "Done. Check the setup with: ~/.claude/skills/antigravity-delegate/agy-run.sh --doctor"

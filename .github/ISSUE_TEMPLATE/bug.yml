@@ -1,0 +1,27 @@
+name: Bug report
+description: Something in install.sh, agy-run.sh or the skill does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [Troubleshooting](https://github.com/kerem-sahin/second-quota#troubleshooting) section first; most errors link to their fix.
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of agy-run.sh --doctor
+      description: "Run `~/.claude/skills/antigravity-delegate/agy-run.sh --doctor` and paste the whole block. Home folder, user name and e-mail are already hidden; check it once before posting."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran and the error, or what Claude did with agy.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected

@@ -109,6 +109,7 @@ S=~/.claude/skills/antigravity-delegate/agy-run.sh
 $S --usage                                   # remaining Antigravity quota
 $S --models                                  # current model ids
 $S --log                                     # totals of past runs
+$S --doctor                                  # setup check for bug reports
 $S --prompt-file brief.txt --dir ~/my-repo --mode plan                      # read-only
 $S --prompt-file brief.txt --dir ~/my-repo --mode accept-edits --worktree   # edits, returned as a patch
 $S --apply ~/.local/state/agy-run/patches/<file>.patch --dir ~/my-repo
@@ -140,11 +141,38 @@ You ──► Claude Code: plans, writes a precise brief
 - Images come from `agy`'s own image tool; for images your app generates for its users, call the Gemini API from the app instead.
 - Model ids change between `agy` releases; check `--models` and update the skill if needed.
 
+## Troubleshooting
+
+Start with `~/.claude/skills/antigravity-delegate/agy-run.sh --doctor`. It checks `agy`, sign-in, quota, models, the skill link and the CLAUDE.md rules in one block, with your home folder, user name and e-mail hidden, so you can paste it into a [bug report](https://github.com/kerem-sahin/second-quota/issues/new?template=bug.yml).
+
+Every error from `install.sh` and `agy-run.sh` ends with a `help:` link to one of these entries.
+
+### agy not found
+The script looks for `agy` at `~/.local/bin/agy`. Install it from <https://antigravity.google/docs/getting-started>, or if it lives elsewhere: `export AGY_BIN="$(command -v agy)"`.
+
+### agy not signed in
+`agy` reported no quota, or asked for a sign-in. Run `agy` once in a terminal and sign in with your Google account; then `agy-run.sh --usage` should list your limits.
+
+### Low quota
+Your Gemini weekly quota is under 10%. Nothing breaks, but Claude should use its own subagents until the reset date shown by `agy-run.sh --usage`.
+
+### Unknown model
+`agy` releases rename models now and then. Run `agy-run.sh --models` and pass a listed id with `--model`; if the default (`gemini-4-hydrogen-xhigh`) is gone, `git pull` this repo or open an issue.
+
+### Patch does not apply
+Your files changed since `agy` started, so its patch no longer fits; `--apply` changed nothing. Have Claude rerun the task on the current state, or apply by hand with `git apply --3way <patch>`.
+
+### Worktree could not be created
+`--worktree` needs a git repo with at least one commit and a writable folder next to it. Run `git init && git commit --allow-empty -m init` in a new repo, or set `export AGY_RUN_WORKTREES=~/agy-worktrees`.
+
+### Skill folder already exists
+`~/.claude/skills/antigravity-delegate` is from an older install. Run `./install.sh --force`; the old folder is kept as `.bak`.
+
 ## Türkçe
 
 Claude Code kullanıyorsan ve Google AI Pro üyeliğin varsa (öğrenciler çoğu zaman ücretsiz ya da indirimli alıyor), Claude limitin biterken Antigravity kotan boşta kalıyor. Bu skill ile sen yine Claude'la konuşursun: Claude planlar, karar verir, kontrol eder. Planı belli kodu yazmak, çok sayıda dosyayı okumak ve görsel üretmek gibi işleri gerektiğinde, saatlik eleman çağırır gibi Antigravity CLI'a (`agy`) yaptırır. Böylece aynı Claude limitiyle daha çok iş çıkar.
 
-Kurulum: `agy`'yi kurup giriş yap, sonra repoyu klonla ve `./install.sh --add-claude-md` çalıştır. CLAUDE.md'nde zaten alt ajan ya da model kuralların varsa Claude Code'a "Review my CLAUDE.md for second-quota" de; çakışmaları tek tabloda birleştiren bir taslak önerir. Gerçek işlerdeki ölçümler yukarıda ("Results so far"). Aynı işi agy'li ve agy'siz yaptırdığımız karşılaştırmada orta boy bir işte Claude maliyeti yaklaşık %20 düştü, iş ise üç kat uzun sürdü; küçük işte fark yok. İpucu: her iş için kısa, yeni bir Claude oturumu aç; uzun oturumda maliyet şişer. Resmî bir Anthropic ya da Google ürünü değildir, deneyseldir.
+Kurulum: `agy`'yi kurup giriş yap, sonra repoyu klonla ve `./install.sh --add-claude-md` çalıştır. CLAUDE.md'nde zaten alt ajan ya da model kuralların varsa Claude Code'a "Review my CLAUDE.md for second-quota" de; çakışmaları tek tabloda birleştiren bir taslak önerir. Gerçek işlerdeki ölçümler yukarıda ("Results so far"). Aynı işi agy'li ve agy'siz yaptırdığımız karşılaştırmada orta boy bir işte Claude maliyeti yaklaşık %20 düştü, iş ise üç kat uzun sürdü; küçük işte fark yok. Bir şey ters giderse `agy-run.sh --doctor` çalıştır; hata mesajları "Troubleshooting" bölümündeki çözüme bağlantı verir. İpucu: her iş için kısa, yeni bir Claude oturumu aç; uzun oturumda maliyet şişer. Resmî bir Anthropic ya da Google ürünü değildir, deneyseldir.
 
 ## License
 
